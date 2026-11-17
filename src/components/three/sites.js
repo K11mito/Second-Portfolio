@@ -10,4 +10,9 @@ export const SITES = {
   temple: { x: PINNACLE.x, y: PINNACLE.top + 0.4, z: PINNACLE.z, ry: -0.24, scale: 1.15 },
 }
 
+// What stands in the cloud sea besides rock: the boxes of a monastery's walls
+// (world frame: centre x, z; width w along its own x and depth d; turned by ry;
+// top: its roof's height). The cloud is not drawn through them (see CloudSea).
+export const cloudOccluders = { list: [], version: 0 }
+
 export { dest } from '@/lib/destinations'

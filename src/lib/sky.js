@@ -149,20 +149,7 @@ export function setSkyMode(mode, { instant = false } = {}) {
     const hours = Math.abs(delta) / 3600000
     sky.transition = { from: sky.time, delta, target, start: now, duration: 1400 + Math.min(12, hours) * 160 }
   }
-  // `?sky=night` (or dawn, day, sunset, local) opens on that sky; `?at=<ISO date>` on a given moment
-if (typeof window !== 'undefined') {
-  const q = new URLSearchParams(window.location.search)
-  const at = Date.parse(q.get('at') || '')
-  const mode = q.get('sky')
-  if (Number.isFinite(at)) {
-    sky.mode = 'fixed'
-    sky.time = at
-  } else if (mode && MODES[mode] && !MODES[mode].hidden) {
-    sky.mode = mode
-    sky.time = momentFor(mode)
-  }
-}
-computePositions(true)
+  computePositions(true)
   emit()
 }
 
@@ -178,20 +165,7 @@ export function tickSky(now = Date.now()) {
       sky.time = MODES[sky.mode].live ? momentFor(sky.mode, now) : tr.target
       emit()
     }
-    // `?sky=night` (or dawn, day, sunset, local) opens on that sky; `?at=<ISO date>` on a given moment
-if (typeof window !== 'undefined') {
-  const q = new URLSearchParams(window.location.search)
-  const at = Date.parse(q.get('at') || '')
-  const mode = q.get('sky')
-  if (Number.isFinite(at)) {
-    sky.mode = 'fixed'
-    sky.time = at
-  } else if (mode && MODES[mode] && !MODES[mode].hidden) {
-    sky.mode = mode
-    sky.time = momentFor(mode)
-  }
-}
-computePositions(true)
+    computePositions(true)
     return true
   }
   if (MODES[sky.mode].live) {

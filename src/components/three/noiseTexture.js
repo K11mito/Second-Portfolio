@@ -75,3 +75,72 @@ export function getNoiseTexture() {
   cached = tex
   return tex
 }
+
+// The cloud sea's own field: heights, so it wants more than 8 bits (8-bit
+// noise shows as contour lines once it is lit as a surface). Half floats,
+// which every WebGL2 device filters; mip levels are made here because not
+// every device can generate them for this format. R: billows (rounded tops,
+// creased valleys), G: broad smooth swells. Both run 0..1.
+let cloudField = null
+export function getCloudFieldTexture(half = true) {
+  if (cloudField) return cloudField
+  const size = 512
+  // gain: how much of each octave's strength the next, finer one keeps (more: lumpier)
+  const build = (base, oct, seed, billow, gain) => {
+    const acc = new Float32Array(size * size)
+    let amp = 1
+    for (let o = 0; o < oct; o++) {
+      const n = lattice(size, base << o, seed + o * 101)
+      for (let i = 0; i < acc.length; i++) acc[i] += (billow ? Math.abs(n[i] * 2 - 1) : n[i]) * amp
+      amp *= gain
+    }
+    // stretch the middle 98 % of it to 0..1, so a shader can rely on its range
+    const sorted = Float32Array.from(acc).sort()
+    const lo = sorted[Math.floor(sorted.length * 0.01)]
+    const hi = sorted[Math.floor(sorted.length * 0.99)]
+    for (let i = 0; i < acc.length; i++) acc[i] = Math.min(1, Math.max(0, (acc[i] - lo) / (hi - lo)))
+    return acc
+  }
+  const r = build(5, 5, 71, true, 0.64)
+  const g = build(3, 2, 89, false, 0.5)
+  const pack = (a, b, n) => {
+    const out = half ? new Uint16Array(n * n * 2) : new Uint8Array(n * n * 4)
+    for (let i = 0; i < n * n; i++) {
+      if (half) {
+        out[i * 2] = THREE.DataUtils.toHalfFloat(a[i])
+        out[i * 2 + 1] = THREE.DataUtils.toHalfFloat(b[i])
+      } else {
+        out[i * 4] = Math.round(a[i] * 255)
+        out[i * 4 + 1] = Math.round(b[i] * 255)
+        out[i * 4 + 3] = 255
+      }
+    }
+    return out
+  }
+  const halve = (a, n) => {
+    const m = n / 2
+    const out = new Float32Array(m * m)
+    for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) out[y * m + x] = (a[2 * y * n + 2 * x] + a[2 * y * n + 2 * x + 1] + a[(2 * y + 1) * n + 2 * x] + a[(2 * y + 1) * n + 2 * x + 1]) / 4
+    return out
+  }
+  const tex = new THREE.DataTexture(pack(r, g, size), size, size, half ? THREE.RGFormat : THREE.RGBAFormat, half ? THREE.HalfFloatType : THREE.UnsignedByteType)
+  if (half) {
+    let a = r
+    let b = g
+    const mips = [{ data: tex.image.data, width: size, height: size }]
+    for (let n = size; n > 1; n /= 2) {
+      a = halve(a, n)
+      b = halve(b, n)
+      mips.push({ data: pack(a, b, n / 2), width: n / 2, height: n / 2 })
+    }
+    tex.mipmaps = mips
+    tex.generateMipmaps = false
+  } else tex.generateMipmaps = true
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.magFilter = THREE.LinearFilter
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.colorSpace = THREE.NoColorSpace
+  tex.needsUpdate = true
+  cloudField = tex
+  return tex
+}

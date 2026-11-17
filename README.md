@@ -64,7 +64,8 @@ src/components/three/    the WebGL scene
   summitBoard.js         the board of notes there: planks under a snowy roof, a lantern, a khata
   skyLight.js            sun altitude -> light, sky, fog and cloud colour
   Terrain.jsx            mountain rebuilt from a heightmap, snow shader, AO
-  CloudSea.jsx           three noise layers that part around the peaks
+  CloudSea.jsx           the cloud sea: billows with depth, walked per pixel, lit and self-shadowed
+  mist.js                the mist on the cloud sea that the rock and the walls stand in
   PrayerFlags.jsx        strings of lung-ta composed through the hero lens
   flags/cloth.js         Verlet rope + cloth (runs in a Web Worker)
   Monastery.jsx          prayer wheel, butter lamps, light shaft, dust

@@ -6,9 +6,12 @@ import * as THREE from 'three'
 import { env } from './env'
 import { SHADOW_LAYER } from './Terrain'
 
-// light thrown back up from the ground: warm rock by day, almost nothing at night
-const GROUND_DAY = new THREE.Color('#4a3a30')
+// Light thrown back up from below. The mountain stands over a sea of cloud, so
+// by day that is the cloud's own light (white at noon, rose at dusk), a little
+// warmed by the rock; at night almost nothing.
+const ROCK = new THREE.Color('#4a3a30')
 const GROUND_NIGHT = new THREE.Color('#14161d')
+const bounce = new THREE.Color()
 
 // Sun + sky light for the mountain act, retinted every frame by the Director.
 // The shadow map is only re-rendered when the sun actually moves, so a page
@@ -57,7 +60,8 @@ export default function Lights() {
     if (hemi.current) {
       hemi.current.visible = on
       hemi.current.color.copy(env.ambient)
-      hemi.current.groundColor.lerpColors(GROUND_NIGHT, GROUND_DAY, env.daylight)
+      bounce.copy(env.cloudLight).multiplyScalar(0.46).lerp(ROCK, 0.25)
+      hemi.current.groundColor.lerpColors(GROUND_NIGHT, bounce, env.daylight)
       hemi.current.intensity = env.ambientIntensity
     }
   })

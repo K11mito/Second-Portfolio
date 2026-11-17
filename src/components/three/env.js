@@ -33,6 +33,8 @@ export const env = {
   cloudLight: new THREE.Color('#ffffff'),
   cloudShade: new THREE.Color('#9fb0c8'),
   cloudOpacity: 1,
+  // the colour of the mist lying on the cloud sea (the rock and the walls stand in it)
+  mist: new THREE.Color('#d6dde8'),
 
   // 0 = clear, 1 = fully inside the cloud (screen whited out)
   whiteout: 0,

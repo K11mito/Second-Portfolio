@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { env, TERRAIN } from './env'
 import { getNoiseTexture } from './noiseTexture'
 import { getHeights, PINNACLE } from './terrainData'
+import { MIST } from './mist'
 
 // The mountain is rebuilt at runtime from a 16-bit heightmap baked out of the
 // original Sketchfab model (21 MB of faceted, unwelded triangles -> 256 KB).
@@ -147,10 +148,24 @@ function makeTerrainMaterial(mask, shared) {
         uniform vec3 uSnow;
         uniform float uHaze;
         uniform float uHazeTop;
+        uniform vec3 uMist;
+        uniform vec3 uSkyRim;
         varying vec3 vWPos;
         varying vec3 vWNormal;
         varying vec2 vTUv;
         varying float vAO;`
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+        // snow seen edge-on takes a sheen of sky
+        float edgeOn = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
+        outgoingLight += uSkyRim * edgeOn * snowAmt * 0.3;
+        // The foot of the rock stands in the mist that lies on the cloud sea:
+        // it pales into the cloud's colour toward the cloud tops.
+        outgoingLight = mix(outgoingLight, uMist, ${MIST.glsl('vWPos.y')});
+        #include <opaque_fragment>
+        `
       )
       .replace(
         '#include <aomap_fragment>',
@@ -169,16 +184,18 @@ function makeTerrainMaterial(mask, shared) {
         float m = texture2D(uMask, vTUv).r;
         float n1 = texture2D(uNoise, vWPos.xz * 0.0021).r;
         float n2 = texture2D(uNoise, vWPos.xz * 0.019).g;
+        // a finer grain, for when the camera comes down to a monastery's door
+        float n3 = texture2D(uNoise, vWPos.xz * 0.113).g;
         // Snow settles where the erosion mask is bright, on gentle slopes, and more readily up high.
         float maskSnow = smoothstep(0.36, 0.6, m + (n1 - 0.5) * 0.25);
         float hold = mix(0.4, 0.66, smoothstep(0.3, 0.92, hN));
-        float slopeSnow = 1.0 - smoothstep(hold - 0.1, hold + 0.05, slope + (n2 - 0.5) * 0.16);
+        float slopeSnow = 1.0 - smoothstep(hold - 0.1, hold + 0.05, slope + (n2 - 0.5) * 0.16 + (n3 - 0.5) * 0.07);
         float snow = maskSnow * slopeSnow;
         // high up, snow clings to all but the steepest faces
         snow = max(snow, smoothstep(0.62, 0.9, hN) * (1.0 - smoothstep(0.55, 0.78, slope + (n2 - 0.5) * 0.2)));
         snow *= smoothstep(0.05, 0.2, hN + (n1 - 0.5) * 0.1);
-        vec3 rock = mix(uRockDark, uRockLight, clamp(m * 0.8 + (n2 - 0.5) * 0.45 + (n1 - 0.5) * 0.35, 0.0, 1.0));
-        vec3 albedo = mix(rock, uSnow * (0.94 + 0.06 * n2), snow);
+        vec3 rock = mix(uRockDark, uRockLight, clamp(m * 0.8 + (n2 - 0.5) * 0.45 + (n1 - 0.5) * 0.35 + (n3 - 0.5) * 0.3, 0.0, 1.0));
+        vec3 albedo = mix(rock, uSnow * (0.92 + 0.06 * n2 + 0.04 * n3), snow);
         // cavity darkening keeps gullies readable even in direct light
         diffuseColor.rgb *= albedo * mix(0.62, 1.0, vAO);
         float snowAmt = snow;
@@ -202,7 +219,7 @@ function makeTerrainMaterial(mask, shared) {
         `
       )
   }
-  mat.customProgramCacheKey = () => 'terrain-v3'
+  mat.customProgramCacheKey = () => 'terrain-v4'
   return mat
 }
 
@@ -288,10 +305,13 @@ export const terrainUniforms = {
   uSnow: { value: new THREE.Color('#f3f5f8') },
   uHaze: { value: 0.0011 },
   uHazeTop: { value: 70 },
+  uMist: MIST.uniforms.uMist,
+  uSkyRim: { value: new THREE.Color('#6f86b4') },
 }
 
 // Distant ranges reuse a decimated copy of the same heightmap: no extra download.
-const RANGES = [
+// (The cloud sea reads this list too: it parts around them.)
+export const RANGES = [
   // mid-distance neighbours: big summits rising out of the cloud sea
   { p: [-1450, -30, -900], s: [1.35, 1.05, 1.35], r: 3 },
   { p: [-1550, -30, 1250], s: [1.3, 0.95, 1.3], r: 1 },
