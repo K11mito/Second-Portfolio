@@ -66,35 +66,37 @@ const DUSK = [
     cloudLight: '#8a7f9e', cloudShade: '#2c3150',
     stars: 0.18, veil: '#5a586e',
   }),
+  // (the sun has set for the valleys, but the summits still stand in its light:
+  // the afterglow)
   key(-2.5, {
-    sunColor: '#ff8c64', sunI: 0,
+    sunColor: '#ff8660', sunI: 1.0,
     zenith: '#0a1a40', horizon: '#b97a80', glow: '#ff9468',
     fog: '#5e5574', fogD: 0.0004, haze: 0.0011,
-    ambient: '#5c69a0', ambientI: 0.52,
+    ambient: '#5a6bb0', ambientI: 0.6,
     rockDark: '#241f24', rockLight: '#5a4f55', snow: '#e4dfeb',
     cloudLight: '#dc9d8f', cloudShade: '#4a4d72',
     stars: 0, veil: '#c8aaaa',
   }),
   key(1.5, {
-    sunColor: '#ffa27c', sunI: 2.4,
+    sunColor: '#ff9a6c', sunI: 3.0,
     zenith: '#0a1838', horizon: '#dc9582', glow: '#ffa07c',
     fog: '#a092a2', fogD: 0.00042, haze: 0.0012,
-    ambient: '#626fa0', ambientI: 0.6,
+    ambient: '#5f73b6', ambientI: 0.74,
     rockDark: '#2a2528', rockLight: '#695c5c', snow: '#ebe7ef',
     cloudLight: '#ffc9ad', cloudShade: '#7a7a9e',
     stars: 0, veil: '#f4e2d6',
   }),
   key(6, {
-    sunColor: '#ffb98a', sunI: 3.1,
+    sunColor: '#ffb98a', sunI: 3.5,
     zenith: '#0a2556', horizon: '#d4aaa8', glow: '#ffc79e',
     fog: '#9c9fbd', fogD: 0.00034, haze: 0.001,
-    ambient: '#7184b4', ambientI: 0.62,
+    ambient: '#6d84bc', ambientI: 0.72,
     rockDark: '#2e2929', rockLight: '#7c6c64', snow: '#f3efef',
     cloudLight: '#ffd2b8', cloudShade: '#6f7aa0',
     stars: 0, veil: '#f6ece4',
   }),
   key(13, {
-    sunColor: '#ffdcb0', sunI: 3.3,
+    sunColor: '#ffdcb0', sunI: 3.6,
     zenith: '#0b2f6e', horizon: '#cfc4bd', glow: '#ffd3a3',
     fog: '#bcbfcc', fogD: 0.00032, haze: 0.0009,
     ambient: '#8fa3cc', ambientI: 0.6,
@@ -119,34 +121,34 @@ const DAWN = [
     stars: 0.18, veil: '#5c5a74',
   }),
   key(-2.5, {
-    sunColor: '#ff9c86', sunI: 0,
+    sunColor: '#ff9682', sunI: 1.0,
     zenith: '#0a1d45', horizon: '#c39aaa', glow: '#ffae96',
     fog: '#6a6488', fogD: 0.0004, haze: 0.001,
-    ambient: '#5e6ca6', ambientI: 0.52,
+    ambient: '#5c6eb4', ambientI: 0.6,
     rockDark: '#252027', rockLight: '#5c5258', snow: '#e8e2ee',
     cloudLight: '#e0b0b0', cloudShade: '#4d5278',
     stars: 0, veil: '#d2b8be',
   }),
   key(1.5, {
-    sunColor: '#ffb19a', sunI: 2.4,
+    sunColor: '#ffa98e', sunI: 3.0,
     zenith: '#0a1f4a', horizon: '#d8a6b4', glow: '#ffc0a8',
     fog: '#a49ab4', fogD: 0.0004, haze: 0.0011,
-    ambient: '#6676aa', ambientI: 0.6,
+    ambient: '#637aba', ambientI: 0.74,
     rockDark: '#2a2528', rockLight: '#6e6264', snow: '#efeaf2',
     cloudLight: '#ffd0c0', cloudShade: '#7a7aa2',
     stars: 0, veil: '#f4e6e4',
   }),
   key(5, {
-    sunColor: '#ffbf96', sunI: 3.2,
+    sunColor: '#ffbf96', sunI: 3.5,
     zenith: '#0a2556', horizon: '#c7a7b5', glow: '#ffd0b0',
     fog: '#8c9abd', fogD: 0.0003, haze: 0.0008,
-    ambient: '#6f84b6', ambientI: 0.62,
+    ambient: '#6c84be', ambientI: 0.72,
     rockDark: '#2e2929', rockLight: '#7c6c64', snow: '#f3f1f4',
     cloudLight: '#ffd4bd', cloudShade: '#65749f',
     stars: 0, veil: '#f5ece8',
   }),
   key(13, {
-    sunColor: '#ffe6c8', sunI: 3.3,
+    sunColor: '#ffe6c8', sunI: 3.6,
     zenith: '#0a3070', horizon: '#b8c4d8', glow: '#ffe2c4',
     fog: '#aab8d0', fogD: 0.0003, haze: 0.0008,
     ambient: '#93aad6', ambientI: 0.62,
@@ -238,12 +240,13 @@ export function applySky(env, terrainUniforms, now) {
   const moonKey = Math.pow(env.moonPhase, 0.7) * moonUp * dark * 0.85
 
   // the key light: the sun, or at night the moon. Its direction never grazes
-  // below a few degrees, so the peaks keep their modelling at the very ends of the day.
+  // below several degrees: a summit this high looks down on the horizon, and
+  // its snow slopes need the light to land on them to glow at the ends of the day.
   // On a moonless night the sky itself is the light: a faint, high, cool key,
   // the way snow still reads in a long exposure under the stars.
   const starKey = 0.34 * dark
   if (out.sunI >= moonKey + starKey) {
-    skyDirection(Math.max(e, 3), sun.az, env.sunDir)
+    skyDirection(Math.max(e, 8), sun.az, env.sunDir)
     env.sunColor.copy(out.sunColor)
     env.sunIntensity = out.sunI
   } else {
@@ -272,6 +275,11 @@ export function applySky(env, terrainUniforms, now) {
   terrainUniforms.uRockLight.value.copy(out.rockLight)
   terrainUniforms.uSnow.value.copy(out.snow)
   terrainUniforms.uHaze.value = out.haze
+  // the mist just over the cloud sea, which the rock stands in: the cloud's own colour
+  env.mist.copy(env.cloudShade).lerp(env.cloudLight, 0.55)
+  terrainUniforms.uMist.value.copy(env.mist)
+  // the sky's sheen on snow seen edge-on
+  terrainUniforms.uSkyRim.value.copy(env.ambient).multiplyScalar(env.ambientIntensity)
 
   // for the HTML layers: the colour of the inside of a cloud right now
   const v = out.veil.clone().convertLinearToSRGB()

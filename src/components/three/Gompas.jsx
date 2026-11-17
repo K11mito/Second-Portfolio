@@ -6,8 +6,9 @@ import * as THREE from 'three'
 import { env } from './env'
 import { SHADOW_LAYER } from './Terrain'
 import { getHeights, heightAt } from './terrainData'
-import { buildLibraryGompa, buildWheelTemple, glowTexture, updateGompas } from './gompa'
-import { SITES, dest } from './sites'
+import { buildLibraryGompa, buildWheelTemple, glowTexture, gompaMetals, updateGompas } from './gompa'
+import { skyReflections } from './summitKit'
+import { SITES, cloudOccluders, dest } from './sites'
 import { journey } from '@/lib/journey'
 
 const smooth = (a, b, x) => {
@@ -38,6 +39,11 @@ function raise(builder, site, heights) {
   const world = (v) => (v ? g.localToWorld(v.clone()) : null)
   return {
     group: g,
+    // its walls as boxes in the world, for the cloud sea to keep out of
+    solids: u.solids.map((b) => {
+      const p = g.localToWorld(new THREE.Vector3(b.x, b.top, b.z))
+      return { x: p.x, z: p.z, w: b.w * site.scale, d: b.d * site.scale, ry: site.ry + b.ry, top: p.y }
+    }),
     anchors: {
       marker: world(u.marker),
       door: world(u.door),
@@ -72,7 +78,9 @@ const IDS = ['library', 'temple', 'summit']
 
 /**
  * The two monasteries on the mountain: the library and the prayer-wheel
- * temple, with their lamps lit through the night. Every frame it also pins
+ * temple, their flags in the wind, their prayer wheels turning, their gilded
+ * roofs reflecting the sky of the moment, and their lamps lit through the
+ * night. Every frame it also pins
  * each destination's marker (plain HTML, see site/Destinations) over its roof
  * (or, for the summit, its top), and fades the markers with the "Where to
  * now?" view.
@@ -82,6 +90,7 @@ export default function Gompas() {
   const { gl } = useThree()
   const group = useRef()
   const last = useRef({})
+  const skyAt = useRef(-1)
 
   const built = useMemo(() => {
     const heights = getHeights(buffer)
@@ -92,12 +101,21 @@ export default function Gompas() {
       h.position.copy(anchors.center).y += anchors.span * 0.12
       return h
     })
-    return { library, temple, gompas: [library.group, temple.group], halos }
-  }, [buffer])
+    // the gilding reflects the sky (set before the first frame, so nothing recompiles later)
+    const reflections = skyReflections(gl)
+    const metals = gompaMetals()
+    const sky = reflections.update(env)
+    for (const m of metals) m.envMap = sky
+    return { library, temple, gompas: [library.group, temple.group], halos, reflections, metals }
+  }, [buffer, gl])
+
+  useEffect(() => () => built.reflections.dispose(), [built])
 
   useEffect(() => {
     dest.anchors.library = built.library.anchors
     dest.anchors.temple = built.temple.anchors
+    cloudOccluders.list = [...built.library.solids, ...built.temple.solids]
+    cloudOccluders.version += 1
     if (new URLSearchParams(window.location.search).has('debug')) window.__dest = dest
     // draw the new walls into the (otherwise static) shadow map
     gl.shadowMap.needsUpdate = true
@@ -105,13 +123,21 @@ export default function Gompas() {
 
   const v = useMemo(() => new THREE.Vector3(), [])
 
-  useFrame(({ camera, size }) => {
+  useFrame(({ camera, size }, delta) => {
     const on = env.act === 'mountain'
     if (group.current) group.current.visible = on
     // lamps come on through dusk and burn all night
     const night = 1 - smooth(0.12, 0.72, env.daylight)
     if (on) {
-      updateGompas(built.gompas, env.time, night)
+      // the temple's wheels are turned harder when you point at it, or are on your way there
+      const hurry = dest.hover === 'temple' || (journey.to === 'temple' && journey.state !== 'idle') ? 1 : 0
+      updateGompas(built.gompas, env.time, night, Math.min(delta, 0.05), hurry)
+      // the sky in the gilding: redrawn when the light has moved on (a few times a second at most)
+      if (env.time - skyAt.current > 0.3) {
+        skyAt.current = env.time
+        const sky = built.reflections.update(env)
+        if (built.metals[0].envMap !== sky) for (const m of built.metals) m.envMap = sky
+      }
       built.halos.forEach((h, i) => {
         const hovered = dest.hover === IDS[i] ? 1 : 0
         h.material.opacity = night * 0.42 + hovered * (0.08 + night * 0.12)
